@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OVF 胃肠道风险分层评估工具</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, sans-serif;
+            background: #f0f5fa;
+            color: #1e2a41;
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .app-container {
+            max-width: 1300px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 20px 60px rgba(26,58,92,0.12);
+            overflow: hidden;
+            padding: 0 0 30px 0;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a3a5c 0%, #2c5f8a 100%);
+            padding: 32px 40px 28px;
+            color: #fff;
+            border-bottom: 4px solid #4a9eff;
+        }
+        .header h1 { font-size: 26px; font-weight: 700; line-height:1.3; margin-bottom:8px; }
+        .header .subtitle { font-size:15px; opacity:0.85; font-weight:300; display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:6px; }
+        .header .subtitle span { background:rgba(255,255,255,0.10); padding:2px 14px; border-radius:30px; font-size:13px; font-weight:400; }
+        .header .badge-group { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px 14px; }
+        .header .badge-group .badge { background:rgba(255,255,255,0.15); padding:4px 16px; border-radius:40px; font-size:12px; font-weight:500; border:1px solid rgba(255,255,255,0.08); }
+        .main-grid { display:grid; grid-template-columns:1fr 1fr; gap:28px; padding:30px 36px 20px; }
+        @media (max-width:1024px) { .main-grid { grid-template-columns:1fr; padding:24px 20px 16px; } .header { padding:24px 20px 20px; } .header h1 { font-size:20px; } }
+        .card { background:#ffffff; border-radius:18px; box-shadow:0 4px 20px rgba(26,58,92,0.06); border:1px solid #e9edf4; padding:24px 26px 28px; transition:box-shadow 0.2s; }
+        .card:hover { box-shadow:0 8px 30px rgba(26,58,92,0.08); }
+        .card-title { font-size:18px; font-weight:600; color:#1a3a5c; margin-bottom:18px; display:flex; align-items:center; gap:10px; }
+        .card-title .icon { font-size:22px; }
+        .form-group { margin-bottom:16px; }
+        .form-group label { display:block; font-size:14px; font-weight:500; color:#2c3e7a; margin-bottom:4px; }
+        .form-group .hint { font-size:12px; color:#7a8aa8; font-weight:400; margin-left:4px; }
+        .form-group .desc { font-size:12px; color:#7a8aa8; margin-top:2px; }
+        .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+        @media (max-width:640px) { .form-row { grid-template-columns:1fr; } }
+        input[type="number"], select {
+            width:100%; padding:10px 14px; font-size:14px; border:1.5px solid #dce3ed; border-radius:10px;
+            background:#fafcfe; transition:border 0.2s, box-shadow 0.2s; color:#1e2a41; font-weight:450;
+        }
+        input[type="number"]:focus, select:focus {
+            border-color:#4a9eff; box-shadow:0 0 0 4px rgba(74,158,255,0.12); outline:none; background:#ffffff;
+        }
+        input[type="number"] { -moz-appearance:textfield; }
+        input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+        select { cursor:pointer; }
+        .btn-primary {
+            width:100%; padding:14px; background:linear-gradient(135deg, #1a3a5c, #2c5f8a); color:#fff;
+            border:none; border-radius:12px; font-size:17px; font-weight:600; cursor:pointer;
+            transition:transform 0.15s, box-shadow 0.2s; margin-top:8px; letter-spacing:0.5px;
+        }
+        .btn-primary:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(26,58,92,0.22); }
+        .btn-primary:active { transform:scale(0.98); }
+        .result-area { min-height:200px; }
+        .result-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; height:200px; color:#a0b2cc; text-align:center; border:2px dashed #e2e9f2; border-radius:16px; background:#f8fafe; }
+        .result-placeholder .big-icon { font-size:44px; margin-bottom:10px; opacity:0.6; }
+        .result-placeholder p { font-size:15px; max-width:260px; }
+        .result-box { animation:fadeUp 0.4s ease; }
+        @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+        .result-level { display:inline-block; padding:6px 22px; border-radius:40px; font-weight:700; font-size:18px; letter-spacing:0.5px; margin-bottom:14px; }
+        .level-low { background:#e1f7e9; color:#1a7a3a; }
+        .level-medium { background:#fef6e0; color:#b0770e; }
+        .level-high { background:#fee8d6; color:#b85a0a; }
+        .level-veryhigh { background:#fde2e2; color:#b12323; }
+        .result-meta { display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; background:#f7fafd; border-radius:12px; padding:16px 20px; margin:14px 0 18px; border:1px solid #e9edf4; }
+        .result-meta .item { display:flex; justify-content:space-between; font-size:14px; padding:4px 0; border-bottom:1px dashed #e2e9f2; }
+        .result-meta .item:last-child { border-bottom:none; }
+        .result-meta .item .label { color:#5a6f8e; }
+        .result-meta .item .value { font-weight:500; color:#1a3a5c; }
+        .result-advice { background:#f2f8ff; border-radius:12px; padding:16px 20px; border-left:5px solid #4a9eff; margin-top:12px; }
+        .result-advice h4 { font-size:15px; color:#1a3a5c; margin-bottom:6px; }
+        .result-advice ul { list-style:none; padding:0; margin:4px 0 0; }
+        .result-advice ul li { font-size:13.5px; padding:4px 0 4px 22px; position:relative; color:#1e2a41; line-height:1.5; }
+        .result-advice ul li::before { content:"▹"; position:absolute; left:2px; color:#4a9eff; font-weight:700; }
+        .paper-section { padding:10px 36px 0; }
+        .paper-toggle { display:inline-flex; align-items:center; gap:8px; background:transparent; border:none; color:#4a6a8e; font-size:14px; font-weight:500; cursor:pointer; padding:8px 4px; border-bottom:2px solid transparent; transition:border-color 0.2s; }
+        .paper-toggle:hover { border-bottom-color:#4a9eff; }
+        .paper-toggle .arrow { transition:transform 0.25s; display:inline-block; }
+        .paper-toggle .arrow.open { transform:rotate(180deg); }
+        .paper-content { max-height:0; overflow:hidden; transition:max-height 0.4s ease, opacity 0.3s ease, padding 0.3s ease; opacity:0; padding:0 4px; }
+        .paper-content.open { max-height:1200px; opacity:1; padding:16px 4px 8px; }
+        .paper-content .abstract { background:#f7fafd; border-radius:14px; padding:18px 22px; border:1px solid #e9edf4; font-size:14px; color:#1e2a41; line-height:1.7; }
+        .paper-content .abstract strong { color:#1a3a5c; }
+        .paper-content .meta-info { display:flex; flex-wrap:wrap; gap:6px 20px; margin-top:12px; font-size:13px; color:#5a6f8e; }
+        .paper-content .meta-info span { background:#f0f5fa; padding:2px 14px; border-radius:30px; }
+        .paper-content .keywords { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+        .paper-content .keywords .kw { background:#e9edf4; padding:2px 14px; border-radius:30px; font-size:12px; color:#2c3e7a; }
+        .footer { text-align:center; padding:24px 36px 8px; font-size:13px; color:#8a9bb8; border-top:1px solid #e9edf4; margin:20px 36px 0; }
+        .footer a { color:#2c5f8a; text-decoration:none; font-weight:500; }
+        .footer a:hover { text-decoration:underline; }
+        @media (max-width:768px) { body { padding:10px; } .app-container { border-radius:18px; } .main-grid { padding:16px 14px 12px; gap:20px; } .card { padding:18px 16px 20px; } .result-meta { grid-template-columns:1fr; } .header h1 { font-size:18px; } .header .subtitle { font-size:13px; } .btn-primary { font-size:15px; padding:12px; } .footer { margin:12px 14px 0; padding:16px 10px 4px; } .paper-section { padding:0 14px; } }
+        .hidden { display:none !important; }
+        .text-muted { color:#7a8aa8; }
+        .mt-2 { margin-top:10px; }
+        .info-tip { display:inline-block; background:#e9edf4; border-radius:50%; width:18px; height:18px; text-align:center; font-size:11px; font-weight:700; color:#4a6a8e; cursor:help; line-height:18px; margin-left:4px; vertical-align:middle; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="header">
+        <h1>🦴 老年OVF患者围手术期消化道并发症 · 风险分层评估</h1>
+        <div class="subtitle">
+            <span>📄 Long-term impact of gastrointestinal risk stratification management</span>
+            <span>👨‍⚕️ Ge WL, Fan XC, Wang S, Wei L, Hu L, Ji GR</span>
+            <span>📅 2026 · JCR Q2</span>
+        </div>
+        <div class="badge-group">
+            <span class="badge">🧬 中断时间序列 (ITS) 分析</span>
+            <span class="badge">📊 10年 · 4535例</span>
+            <span class="badge">🤖 Python 自动化分层</span>
+            <span class="badge">🏥 低 / 中 / 高 / 极高 4级</span>
+        </div>
+    </header>
+
+    <div class="main-grid">
+        <div class="card">
+            <div class="card-title"><span class="icon">📋</span> 患者风险因素输入 <span style="font-size:13px;font-weight:400;color:#7a8aa8;margin-left:auto;">基于论文 Table 1 &amp; 分层标准</span></div>
+            <form id="riskForm" autocomplete="off">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>年龄 <span class="hint">(岁)</span></label>
+                        <input type="number" id="age" value="72" min="65" max="110" required>
+                    </div>
+                    <div class="form-group">
+                        <label>手术方式</label>
+                        <select id="surgeryType">
+                            <option value="PVA">PVA (经皮椎体成形术)</option>
+                            <option value="PSIF">PSIF (椎弓根钉内固定)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>使用 NSAIDs <span class="hint">(非甾体抗炎药)</span></label>
+                        <select id="nsaid">
+                            <option value="no">否</option>
+                            <option value="yes">是</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>使用 抗凝药 <span class="hint">(如华法林、利伐沙班)</span></label>
+                        <select id="anticoagulant">
+                            <option value="no">否</option>
+                            <option value="yes">是</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>消化道疾病史</label>
+                    <select id="digestiveDisease">
+                        <option value="none">无</option>
+                        <option value="chronic">慢性胃病 (慢性胃炎/胃溃疡)</option>
+                        <option value="active">活动性消化道病变 (活动期/出血/穿孔)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>NRS 2002 评分 <span class="hint">(0–7)</span></label>
+                        <input type="number" id="nrs2002" value="2" min="0" max="7" required>
+                        <div class="desc">营养风险筛查，≥3 提示风险</div>
+                    </div>
+                    <div class="form-group">
+                        <label>白蛋白 <span class="hint">(g/L)</span></label>
+                        <input type="number" id="albumin" value="38" min="10" max="55" step="0.5" required>
+                        <div class="desc">正常 &gt; 35 g/L</div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ADL 功能状态</label>
+                        <select id="adl">
+                            <option value="intact">完整 (独立生活)</option>
+                            <option value="impaired">受损 (需部分协助)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>CFS 衰弱评分 <span class="hint">(1–9)</span></label>
+                        <input type="number" id="cfs" value="3" min="1" max="9" required>
+                        <div class="desc">1–3 健康 · 4 脆弱 · ≥5 衰弱</div>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary">⚡ 评估风险等级</button>
+            </form>
+            <div style="margin-top:12px;font-size:12px;color:#8a9bb8;text-align:center;border-top:1px dashed #e2e9f2;padding-top:12px;">
+                ⚕️ 基于 <strong>Ge WL et al.</strong> 胃肠风险分层模型 (Python 自动化)
+            </div>
+        </div>
+
+        <div class="card result-area">
+            <div class="card-title"><span class="icon">📊</span> 风险评估结果 <span style="font-size:13px;font-weight:400;color:#7a8aa8;margin-left:auto;">ITS 分析 · 2020 Q1 干预</span></div>
+            <div id="resultContainer">
+                <div class="result-placeholder" id="placeholder">
+                    <div class="big-icon">🧩</div>
+                    <p>输入患者信息后点击评估<br>系统将自动输出风险等级及管理建议</p>
+                </div>
+                <div id="resultBox" class="result-box hidden">
+                    <div id="levelBadge" class="result-level">—</div>
+                    <div class="result-meta" id="resultMeta">
+                        <div class="item"><span class="label">风险等级</span><span class="value" id="rLevel">—</span></div>
+                        <div class="item"><span class="label">对应级别</span><span class="value" id="rLevelName">—</span></div>
+                        <div class="item"><span class="label">手术方式</span><span class="value" id="rSurgery">—</span></div>
+                        <div class="item"><span class="label">干预起始</span><span class="value">2020 Q1</span></div>
+                    </div>
+                    <div class="result-advice" id="resultAdvice">
+                        <h4>📌 分层管理建议</h4>
+                        <ul id="adviceList"><li>—</li></ul>
+                    </div>
+                    <div style="margin-top:14px;font-size:12px;color:#8a9bb8;text-align:right;border-top:1px solid #e9edf4;padding-top:10px;">
+                        <span id="riskFactorsSummary">基于患者风险因素</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="paper-section">
+        <button class="paper-toggle" id="paperToggle">
+            <span>📖 查看论文摘要 &amp; 关键信息</span>
+            <span class="arrow" id="arrowIcon">▼</span>
+        </button>
+        <div class="paper-content" id="paperContent">
+            <div class="abstract">
+                <strong>Objective</strong> 评估胃肠道风险分层管理对老年骨质疏松性椎体骨折 (OVF) 患者围手术期消化并发症的长期影响。<br><br>
+                <strong>Methods</strong> 回顾性分析 2015–2025 年 4535 例老年 OVF 患者数据，采用中断时间序列 (ITS) 模型对比干预前后并发症趋势，并进行亚组分析。<br><br>
+                <strong>Results</strong> 干预后总并发症发生率从 17.74% 降至 5.92% (季度均值)，功能性并发症降幅最显著 (14.51% → 4.26%)，器质性并发症从 3.23% 降至 1.66%。高风险及以上患者比例与并发症率显著正相关 (β=0.377, P=0.035)，年龄非独立危险因素。<br><br>
+                <strong>Conclusion</strong> 胃肠道风险分层管理可显著降低老年 OVF 患者围手术期消化并发症，具有即时和持续效应，功能性并发症改善最为突出。
+            </div>
+            <div class="meta-info">
+                <span>📅 收稿 2025-09-14</span>
+                <span>✅ 接受 2025-12-10</span>
+                <span>🏷️ JCR Q2</span>
+                <span>🔬 中断时间序列 (ITS)</span>
+                <span>🧪 Python 自动化分层</span>
+            </div>
+            <div class="keywords">
+                <span class="kw">消化并发症</span>
+                <span class="kw">胃肠道风险分层管理</span>
+                <span class="kw">中断时间序列</span>
+                <span class="kw">骨质疏松</span>
+                <span class="kw">骨质疏松性椎体骨折</span>
+            </div>
+            <div style="margin-top:10px;font-size:13px;color:#5a6f8e;">
+                <strong>作者</strong> Ge WL, Fan XC, Wang S, Wei L, Hu L, Ji GR &nbsp;·&nbsp;
+                <strong>单位</strong> 南充市中医医院 · 厦门市中医院
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>
+            ⚕️ 本工具基于 <strong>Ge WL et al.</strong> (2026) 胃肠道风险分层模型 ·
+            仅供临床参考，不作为独立诊断依据 &nbsp;·&nbsp;
+            <a href="#" onclick="document.getElementById('paperToggle').click();return false;">查看论文详情</a>
+        </p>
+        <p style="margin-top:4px;font-size:12px;color:#aab8ce;">
+            🧬 数据源自 2015–2025 年 ITS 分析 · 南充市中医医院 · 骨与肌肉疾病防治重点实验室
+        </p>
+    </div>
+</div>
+
+<script>
+    (function(){
+        function evaluateRisk(age, nsaid, anticoagulant, digestiveDisease, nrs2002, albumin, adl, cfs, surgeryType) {
+            let highRisk = false;
+            if (age > 85) highRisk = true;
+            if (nsaid === 'yes' && anticoagulant === 'yes') highRisk = true;
+            if (digestiveDisease === 'active') highRisk = true;
+            if (nrs2002 >= 3 && albumin < 30) highRisk = true;
+            if (cfs >= 5) highRisk = true;
+            if (highRisk) {
+                if (surgeryType === 'PSIF') return { level: 4, key: 'very_high', label: '极高风险 (Level 4)' };
+                return { level: 3, key: 'high', label: '高风险 (Level 3)' };
+            }
+            let mediumRisk = false;
+            if (age >= 75 && age <= 85) mediumRisk = true;
+            if (nsaid === 'yes' || anticoagulant === 'yes') mediumRisk = true;
+            if (digestiveDisease === 'chronic') mediumRisk = true;
+            if (nrs2002 >= 3) mediumRisk = true;
+            if (albumin >= 30 && albumin <= 35) mediumRisk = true;
+            if (adl === 'impaired') mediumRisk = true;
+            if (cfs === 4) mediumRisk = true;
+            if (mediumRisk) return { level: 2, key: 'medium', label: '中风险 (Level 2)' };
+            return { level: 1, key: 'low', label: '低风险 (Level 1)' };
+        }
+
+        const ADVICE_MAP = {
+            low: [
+                '✅ 基础预防：术前饮食及活动宣教',
+                '✅ 术后常规饮食，多模式镇痛，维持气道压稳定',
+                '✅ 监测排便、血细胞比容及血红蛋白',
+                '✅ 24h内协助下床活动',
+                '✅ 若48h无排便，予乳果糖口服'
+            ],
+            medium: [
+                '🔹 停用NSAIDs 3–7天（术前）',
+                '🔹 术前3天启用质子泵抑制剂 (PPI)',
+                '🔹 白蛋白 30–35 g/L 者予肠内营养支持',
+                '🔹 必要时胃镜检查',
+                '🔹 术中阿片类控制 (≤25μg) + 预防性止吐',
+                '🔹 术后PPI 2–3天，监测血压及便潜血'
+            ],
+            high: [
+                '🔸 术前MDT会诊：药物优化、强效PPI ≥5天',
+                '🔸 肠道预康复：益生菌 + 肠道准备',
+                '🔸 肠内/肠外营养支持，优先硬膜外麻醉',
+                '🔸 术中监测胃黏膜pH，避免阿片类药物',
+                '🔸 术后每12h查血红蛋白，乳果糖+益生菌防便秘',
+                '🔸 出血时急诊胃镜，停用抗凝药'
+            ],
+            very_high: [
+                '🚨 成立专属管理团队，术前多学科协作',
+                '🚨 避免NSAIDs及阿片类，放置鼻胃管，双静脉通路',
+                '🚨 术中持续监测有创动脉压及凝血功能',
+                '🚨 必要时使用氨甲环酸，PSIF时长 < 90min',
+                '🚨 术后ICU监护 24–48h',
+                '🚨 出血时启动抢救方案 (生长抑素 + 输血)',
+                '🚨 逐步从肠外过渡到肠内营养，严格卧床7天'
+            ]
+        };
+
+        const form = document.getElementById('riskForm');
+        const ageInput = document.getElementById('age');
+        const surgerySelect = document.getElementById('surgeryType');
+        const nsaidSelect = document.getElementById('nsaid');
+        const anticoagulantSelect = document.getElementById('anticoagulant');
+        const digestiveSelect = document.getElementById('digestiveDisease');
+        const nrsInput = document.getElementById('nrs2002');
+        const albuminInput = document.getElementById('albumin');
+        const adlSelect = document.getElementById('adl');
+        const cfsInput = document.getElementById('cfs');
+        const placeholder = document.getElementById('placeholder');
+        const resultBox = document.getElementById('resultBox');
+        const levelBadge = document.getElementById('levelBadge');
+        const rLevel = document.getElementById('rLevel');
+        const rLevelName = document.getElementById('rLevelName');
+        const rSurgery = document.getElementById('rSurgery');
+        const adviceList = document.getElementById('adviceList');
+        const riskFactorsSummary = document.getElementById('riskFactorsSummary');
+
+        function getVal(id) {
+            const el = document.getElementById(id);
+            if (el.type === 'number') return parseFloat(el.value) || 0;
+            return el.value;
+        }
+
+        function renderResult(result, age, surgery, nsaid, anticoagulant, digestive, nrs, alb, adl, cfs) {
+            placeholder.classList.add('hidden');
+            resultBox.classList.remove('hidden');
+            const levelMap = {
+                low: { cls: 'level-low', label: '低风险', short: '低' },
+                medium: { cls: 'level-medium', label: '中风险', short: '中' },
+                high: { cls: 'level-high', label: '高风险', short: '高' },
+                very_high: { cls: 'level-veryhigh', label: '极高风险', short: '极高' }
+            };
+            const info = levelMap[result.key] || levelMap.low;
+            levelBadge.className = 'result-level ' + info.cls;
+            levelBadge.textContent = '📊 ' + info.label;
+            rLevel.textContent = 'Level ' + result.level;
+            rLevelName.textContent = info.label;
+            rSurgery.textContent = surgery === 'PVA' ? 'PVA (经皮椎体成形)' : 'PSIF (椎弓根钉内固定)';
+            const advices = ADVICE_MAP[result.key] || ADVICE_MAP.low;
+            adviceList.innerHTML = '';
+            advices.forEach(function(text) {
+                const li = document.createElement('li');
+                li.textContent = text;
+                adviceList.appendChild(li);
+            });
+            const factors = [];
+            if (age > 85) factors.push('年龄>85');
+            else if (age >= 75) factors.push('年龄75–85');
+            if (nsaid === 'yes') factors.push('使用NSAIDs');
+            if (anticoagulant === 'yes') factors.push('使用抗凝药');
+            if (digestive === 'chronic') factors.push('慢性胃病');
+            if (digestive === 'active') factors.push('活动性消化道病变');
+            if (nrs >= 3) factors.push('NRS≥3');
+            if (alb < 30) factors.push('白蛋白<30');
+            else if (alb <= 35) factors.push('白蛋白30–35');
+            if (adl === 'impaired') factors.push('ADL受损');
+            if (cfs >= 5) factors.push('CFS≥5');
+            else if (cfs === 4) factors.push('CFS=4');
+            riskFactorsSummary.textContent = factors.length ? '🔍 ' + factors.join('、') : '✅ 无显著风险因素';
+        }
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const age = getVal('age');
+            const surgery = getVal('surgeryType');
+            const nsaid = getVal('nsaid');
+            const anticoagulant = getVal('anticoagulant');
+            const digestive = getVal('digestiveDisease');
+            const nrs = getVal('nrs2002');
+            const albumin = getVal('albumin');
+            const adl = getVal('adl');
+            const cfs = getVal('cfs');
+            if (age < 65 || age > 110) { alert('请输入有效年龄 (65–110 岁)'); return; }
+            if (nrs < 0 || nrs > 7) { alert('NRS 2002 评分范围 0–7'); return; }
+            if (albumin < 10 || albumin > 55) { alert('白蛋白范围 10–55 g/L'); return; }
+            if (cfs < 1 || cfs > 9) { alert('CFS 评分范围 1–9'); return; }
+            const result = evaluateRisk(age, nsaid, anticoagulant, digestive, nrs, albumin, adl, cfs, surgery);
+            renderResult(result, age, surgery, nsaid, anticoagulant, digestive, nrs, albumin, adl, cfs);
+        });
+
+        const paperToggle = document.getElementById('paperToggle');
+        const paperContent = document.getElementById('paperContent');
+        const arrowIcon = document.getElementById('arrowIcon');
+        let paperOpen = false;
+        paperToggle.addEventListener('click', function() {
+            paperOpen = !paperOpen;
+            paperContent.classList.toggle('open', paperOpen);
+            arrowIcon.classList.toggle('open', paperOpen);
+            paperToggle.querySelector('span:first-child').textContent =
+                paperOpen ? '📕 收起论文摘要 & 关键信息' : '📖 查看论文摘要 & 关键信息';
+        });
+
+        window.addEventListener('DOMContentLoaded', function() {
+            setTimeout(function() {
+                const age = parseFloat(ageInput.value) || 72;
+                const surgery = surgerySelect.value;
+                const nsaid = nsaidSelect.value;
+                const anticoagulant = anticoagulantSelect.value;
+                const digestive = digestiveSelect.value;
+                const nrs = parseFloat(nrsInput.value) || 2;
+                const albumin = parseFloat(albuminInput.value) || 38;
+                const adl = adlSelect.value;
+                const cfs = parseFloat(cfsInput.value) || 3;
+                const result = evaluateRisk(age, nsaid, anticoagulant, digestive, nrs, albumin, adl, cfs, surgery);
+                renderResult(result, age, surgery, nsaid, anticoagulant, digestive, nrs, albumin, adl, cfs);
+            }, 200);
+        });
+    })();
+</script>
+</body>
+</html>
